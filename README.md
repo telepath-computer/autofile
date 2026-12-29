@@ -64,6 +64,8 @@ autofile serve
 
 This serves the same tools and resources at `http://127.0.0.1:7319/mcp`, and attachments next to it. Autofile does not authenticate HTTP clients, so anything that can reach the address can read and change every record. It listens only on this machine by default. [Serving over HTTP](spec/index.md#serving-over-http) explains how to change the address and which web pages it accepts.
 
+For server-side HTTPS imports with `upload_blob`, set `AUTOFILE_UPLOAD_HOSTS` in the server environment and restart the MCP process. URL imports are off by default. See [upload_blob](spec/index.md#upload_blob) for allowed-host syntax, Dropbox temporary links and download limits.
+
 ## Use it as a library
 
 Programs can use the same store directly:

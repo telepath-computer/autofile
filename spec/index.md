@@ -195,7 +195,7 @@ The class provides these asynchronous methods:
 | `types.update(name, changes)` | The updated `TypeDeclaration`. Accepts any subset of the definition; `title: null` removes the type title and `titleField: null` removes the record title field. Existing records stay as they are; `problems` reports records that cannot be read or do not match the new schema. |
 | `types.delete(name)` | No value. Refused while the type has stored data. |
 | `blobs.put(bytes, mediaType)` | The attachment URI as a string. `bytes` is a `Uint8Array`; `mediaType` is a string such as `application/pdf`. Copies the bytes before asynchronous work and stores them for use in records. |
-| `blobs.putStream(chunks, mediaType)` | The attachment URI as a string. `chunks` is an `AsyncIterable<Uint8Array>`. Consumes and stores chunks in order without buffering the whole attachment. Used for stdio path uploads. A failed upload leaves no partial blob. |
+| `blobs.putStream(chunks, mediaType)` | The attachment URI as a string. `chunks` is an `AsyncIterable<Uint8Array>`. Consumes and stores chunks in order without buffering the whole attachment. Used for path and URL uploads. A failed upload leaves no partial blob. |
 | `blobs.get(uri)` | `{ bytes: Uint8Array, mimeType: string }`, or `undefined` when the attachment is absent or its contents cannot be accepted. Loads the whole attachment into memory; use `blobs.stream` for large ones. |
 | `blobs.stat(uri)` | `{ size: number, mimeType: string, path?: string }`, or `undefined` when the attachment is absent. `size` is in bytes. `path` is the absolute path of a read-only local file holding the bytes, present when the storage implementation keeps one, as the folder store always does; callers read it and do not change it. |
 | `blobs.stream(uri, range?)` | A `ReadableStream<Uint8Array>` of the bytes, or `undefined` when the attachment is absent. `range` is `{ start, end }`, byte offsets with `end` exclusive, as in `Uint8Array.subarray`; omitted, the stream holds every byte. A range outside the attachment is refused with `AutofileError`. |
@@ -398,8 +398,19 @@ Uploads attachment bytes and returns `{ "uri": "…" }`. Use that URI in a blob 
 | `base64` | string | The bytes encoded as base64, without a data URI prefix. Requires `mediaType`. |
 | `mediaType` | string | The media type, such as `application/pdf`. Required with `base64`; with `path`, overrides the media type inferred from the file extension. |
 | `path` | string | An absolute path to a regular local file. Accepted only over stdio. |
+| `url` | string | A direct HTTPS download URL on an operator-allowed host. Available over HTTP and stdio. |
 
-Supply exactly one of `base64` and `path`. A path with an unknown extension uses `application/octet-stream` unless `mediaType` is given. Invalid base64, unreadable files and HTTP path inputs are refused. A base64 upload has to fit in one MCP message, so it is limited to about 7 MiB of bytes, as for [reading](#reading-blobs); a larger file can be uploaded over stdio with `path`.
+Supply exactly one of `base64`, `path` and `url`. A path with an unknown extension uses `application/octet-stream` unless `mediaType` is given. Invalid base64, unreadable files and HTTP path inputs are refused. A base64 upload has to fit in one MCP message, so it is limited to about 7 MiB of bytes, as for [reading](#reading-blobs); a larger file can be uploaded over stdio with `path`.
+
+URL uploads are disabled until the server process has `AUTOFILE_UPLOAD_HOSTS` set. Set it to a comma-separated list of trusted DNS names. An exact name allows only that host; `*.example.com` allows subdomains but not the apex. For Dropbox temporary **direct download** links, for example, use `AUTOFILE_UPLOAD_HOSTS='dl.dropboxusercontent.com,*.dl.dropboxusercontent.com'` if those are the hosts issuing your links. Check the hostname of the actual link; do not allow an entire unrelated CDN to make a redirect work.
+
+The server streams at most 64 MiB (including responses without a length), with a two-minute download deadline across at most three redirects. Every hop must use HTTPS on port 443, resolve to a permitted public IPv4 address and pass TLS certificate verification. IP literals, user information and fragments are refused. Requests are direct, without proxy credentials, authorization headers, cookies or referrers. A signed link's own query is sent to its host: treat the entire URL as a secret. Do not enable request-body or HTTP wire debugging on clients, proxies or servers handling these links. Use an egress firewall as well if the network has internal services on publicly numbered addresses.
+
+The response must be HTTP 200 without content encoding (or with `identity`). The bare response `Content-Type`, ignoring parameters, supplies the media type unless `mediaType` is given; missing or invalid types default to `application/octet-stream`. Use a direct file URL, not a share/preview page: Autofile stores the returned bytes, not links embedded in a page. Failed transfers do not publish partial attachments.
+
+```json
+{ "url": "https://dl.dropboxusercontent.com/example-temporary-link", "mediaType": "image/jpeg" }
+```
 
 ```json
 { "base64": "SGVsbG8=", "mediaType": "text/plain" }

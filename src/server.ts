@@ -124,8 +124,9 @@ const updateRecordSchema = fromJsonSchema<UpdateRecordInput>({
 const uploadBlobSchema = fromJsonSchema<UploadBlobInput>({
   type: "object",
   properties: {
-    base64: { type: "string", description: "Canonical base64 contents. Requires mediaType; cannot be combined with path." },
-    path: { type: "string", description: "An absolute local file path, accepted only over stdio. Cannot be combined with base64." },
+    base64: { type: "string", description: "Canonical base64 contents. Requires mediaType; cannot be combined with path or url." },
+    path: { type: "string", description: "An absolute local file path, accepted only over stdio. Cannot be combined with base64 or url." },
+    url: { type: "string", description: "A direct HTTPS download URL on an operator-allowed host. Uses the response media type unless overridden." },
     mediaType: { type: "string", description: "The media type of the contents. Required for base64; inferred from the file extension for a path when absent, falling back to application/octet-stream." },
   },
   additionalProperties: false,
@@ -243,7 +244,7 @@ export async function buildServer(autofile: Autofile, options: ResourceOptions =
   server.registerTool(
     "upload_blob",
     {
-      description: "Uploads bytes and returns their blob URI for use in records. Supply canonical base64 and a media type, up to 7 MiB, or an absolute local path over stdio with no size limit.",
+      description: "Uploads bytes and returns their blob URI for use in records. Supply canonical base64 and a media type, up to 7 MiB, an absolute local path over stdio with no size limit, or a trusted HTTPS URL up to 64 MiB.",
       inputSchema: uploadBlobSchema,
     },
     async (input, context) => toolResult(await tools.uploadBlob(input, { allowLocalPaths: context.http === undefined })),

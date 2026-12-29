@@ -1172,7 +1172,7 @@ test("an agent can complete the full record, link, search, blob, type, and resou
         required: ["uri"],
         additionalProperties: false,
       },
-      upload_blob: { properties: ["base64", "path", "mediaType"], required: [], additionalProperties: false },
+      upload_blob: { properties: ["base64", "path", "url", "mediaType"], required: [], additionalProperties: false },
       delete_record: {
         properties: ["uri"],
         required: ["uri"],

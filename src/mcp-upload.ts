@@ -7,24 +7,26 @@ import { isAbsolute } from "node:path";
 import { lookup as lookupMimeType } from "mime-types";
 
 import { AutofileError, type Autofile } from "./index.js";
+import { uploadRemote } from "./remote-upload.js";
 
 // Bound base64 decoding to bytes that fit in one MCP message.
 const MAX_UPLOAD_BYTES = 7_340_032;
 
 /** Arguments to upload_blob; exactly one source is required. */
-export interface UploadBlobInput { base64?: string; path?: string; mediaType?: string }
+export interface UploadBlobInput { base64?: string; path?: string; url?: string; mediaType?: string }
 /** Local file access is granted only by the stdio transport. */
 export interface UploadBlobOptions { allowLocalPaths?: boolean }
 
-/** Uploads decoded bytes or streamed local chunks through public blob operations. */
+/** Uploads decoded bytes or streamed local or remote chunks through public blob operations. */
 export async function uploadBlob(
   autofile: Autofile,
   input: UploadBlobInput,
   options: UploadBlobOptions,
 ): Promise<{ uri: string }> {
-  if ((input.base64 === undefined) === (input.path === undefined)) {
-    refuse("supply exactly one of base64 or path");
+  if ([input.base64, input.path, input.url].filter(value => value !== undefined).length !== 1) {
+    refuse("supply exactly one of base64, path or url");
   }
+  if (input.url !== undefined) return uploadRemote(autofile, input.url, input.mediaType);
   if (input.path !== undefined) {
     if (options.allowLocalPaths !== true) refuse("local paths are accepted only over stdio, not HTTP");
     if (!isAbsolute(input.path)) refuse("local upload path must be absolute");
